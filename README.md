@@ -1,16 +1,30 @@
-# Pic2Graph
+# React + TypeScript + Vite
 
-Converts raw images into Desmos graphs
+This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
-## Usage
+Currently, two official plugins are available:
 
-1. Navigate to [the application](https://jinayjain.github.io/pic2graph/) and upload your image
-    * The graph generation works best with **PNG images that have many straight lines** (i.e. pixel art or small PNGs)
-2. If the box next to "Upload Image" displays "Image too complex!" then you must either resize your image or choose a less complex one
-3. Once your graph generation has completed, select all the text in the textbox and copy it (Ctrl-A & Ctrl-C)
-4. Head over to [Desmos](https://www.desmos.com/calculator) and hit Ctrl-V to paste your lines into the graph.
-5. Wait till your graph has fully rendered and behold the glorious result!
+- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md) uses [Babel](https://babeljs.io/) for Fast Refresh
+- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
 
----
+## Expanding the ESLint configuration
 
-Created by Jinay Jain - 2019
+If you are developing a production application, we recommend updating the configuration to enable type aware lint rules:
+
+- Configure the top-level `parserOptions` property like this:
+
+```js
+export default {
+  // other rules...
+  parserOptions: {
+    ecmaVersion: 'latest',
+    sourceType: 'module',
+    project: ['./tsconfig.json', './tsconfig.node.json'],
+    tsconfigRootDir: __dirname,
+  },
+}
+```
+
+- Replace `plugin:@typescript-eslint/recommended` to `plugin:@typescript-eslint/recommended-type-checked` or `plugin:@typescript-eslint/strict-type-checked`
+- Optionally add `plugin:@typescript-eslint/stylistic-type-checked`
+- Install [eslint-plugin-react](https://github.com/jsx-eslint/eslint-plugin-react) and add `plugin:react/recommended` & `plugin:react/jsx-runtime` to the `extends` list

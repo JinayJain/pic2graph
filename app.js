@@ -1,11 +1,10 @@
 var pixels;
 
 let thresh = 10;
+const MAX_LINES = 5000;
 
 function processImg() {
     var uploader = document.querySelector("input[type=file]").files[0];
-    var canvas = document.getElementById("cnvs");
-    var ctx = canvas.getContext("2d");
     var reader = new FileReader();
     var img = new Image();
 
@@ -19,149 +18,143 @@ function processImg() {
 
     img.onload = () => {
         let output = document.querySelector("#result");
-        output.value = "";
+        let filename = document.getElementById("filename");
+        let size = Math.max(img.width, img.height);
 
-        document.getElementById("filename").innerText = uploader.name;
-
-        canvas.width = img.width;
-        canvas.height = img.height;
-
-        ctx.drawImage(img, 0, 0, img.width, img.height);
-        console.log("Image drawing complete.");
-
-        pixels = ctx.getImageData(0, 0, img.width, img.height);
-
-        // img.style.height = '256px';
-        // img.style.width = 'auto';
-
-        let lines = [];
-
-        console.log(pixels.width);
-        console.log(pixels.height);
-
-        console.log(pixels.data.length);
-
-        console.log(pixels.data);
-
-        // horizontal lines
-
-        for (let y = 0; y < pixels.height; y++) {
-            let hasLine = false;
-            let lineStart = -1;
-            for (let x = 0; x < pixels.width; x++) {
-                let pixLine = false;
-                for (let k = 0; k < 4; k++) {
-                    if (
-                        Math.abs(getPixel(x, y, k) - getPixel(x, y + 1, k)) >=
-                        thresh
-                    ) {
-                        pixLine = true;
-                        break;
-                    }
-                }
-
-                if (pixLine) {
-                    if (!hasLine) {
-                        hasLine = true;
-                        lineStart = getX(x);
-                    }
-                } else {
-                    if (hasLine) {
-                        lines.push({
-                            dir: 1,
-                            offset: getY(y) - 1,
-                            start: lineStart,
-                            end: getX(x),
-                        });
-                        if (lines.length >= 5000) {
-                            document.getElementById("filename").innerText =
-                                "Image too complex!";
-                            return;
-                        }
-
-                        hasLine = false;
-                    }
-                }
-            }
-
-            if (hasLine) {
-                lines.push({
-                    dir: 1,
-                    offset: getY(y) - 1,
-                    start: lineStart,
-                    end: getX(pixels.width),
-                });
-
-                hasLine = false;
-            }
+        // Detailed images make more lines than Desmos can draw, so keep shrinking
+        // until the result fits. A 64px image can never go over the limit.
+        let lines = traceLines(img, size);
+        for (let smaller of [512, 384, 256, 192, 128, 96, 64]) {
+            if (lines) break;
+            if (smaller < size) lines = traceLines(img, smaller);
         }
 
-        // vertical lines
-        for (let x = 0; x < pixels.width; x++) {
-            let hasLine = false;
-            let lineStart = -1;
-            for (let y = pixels.height - 1; y >= 0; y--) {
-                let pixLine = false;
-                for (let k = 0; k < 4; k++) {
-                    if (
-                        Math.abs(getPixel(x, y, k) - getPixel(x + 1, y, k)) >=
-                        thresh
-                    ) {
-                        pixLine = true;
-                        break;
-                    }
-                }
-
-                if (pixLine) {
-                    if (!hasLine) {
-                        hasLine = true;
-                        lineStart = getY(y);
-                    }
-                } else {
-                    if (hasLine) {
-                        lines.push({
-                            dir: 0,
-                            offset: getX(x) + 1,
-                            start: lineStart - 1,
-                            end: getY(y) - 1,
-                        });
-
-                        if (lines.length >= 5000) {
-                            document.getElementById("filename").innerText =
-                                "Image too complex!";
-
-                            output.value =
-                                "Image too complex! Try to reduce the resolution of the image.";
-
-                            return;
-                        }
-
-                        hasLine = false;
-                    }
-                }
-            }
-            if (hasLine) {
-                lines.push({
-                    dir: 0,
-                    offset: getX(x) + 1,
-                    start: lineStart - 1,
-                    end: getY(pixels.height) - 1,
-                });
-
-                hasLine = false;
-            }
+        filename.innerText = uploader.name;
+        if (pixels.width !== img.width || pixels.height !== img.height) {
+            filename.innerText += ` (shrunk to ${pixels.width} x ${pixels.height} so it fits in Desmos)`;
         }
 
-        console.log("DONE! Created " + lines.length + " lines.");
-
-        output.value = "";
-
-        lines.forEach((line) => {
-            output.value += getLineEquation(line);
-        });
-
+        output.value = lines.map(getLineEquation).join("");
         output.select();
     };
+}
+
+// Draws the image with its longest side at maxSize and traces the edges between
+// colors. Returns null if that takes too many lines.
+function traceLines(img, maxSize) {
+    var canvas = document.getElementById("cnvs");
+    var ctx = canvas.getContext("2d");
+    let scale = maxSize / Math.max(img.width, img.height);
+
+    canvas.width = Math.max(1, Math.round(img.width * scale));
+    canvas.height = Math.max(1, Math.round(img.height * scale));
+
+    // keep hard edges, since blending would add extra colors to trace
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+    pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
+    let lines = [];
+
+    // horizontal lines
+
+    for (let y = 0; y < pixels.height; y++) {
+        let hasLine = false;
+        let lineStart = -1;
+        for (let x = 0; x < pixels.width; x++) {
+            let pixLine = false;
+            for (let k = 0; k < 4; k++) {
+                if (
+                    Math.abs(getPixel(x, y, k) - getPixel(x, y + 1, k)) >=
+                    thresh
+                ) {
+                    pixLine = true;
+                    break;
+                }
+            }
+
+            if (pixLine) {
+                if (!hasLine) {
+                    hasLine = true;
+                    lineStart = getX(x);
+                }
+            } else {
+                if (hasLine) {
+                    lines.push({
+                        dir: 1,
+                        offset: getY(y) - 1,
+                        start: lineStart,
+                        end: getX(x),
+                    });
+                    if (lines.length >= MAX_LINES) return null;
+
+                    hasLine = false;
+                }
+            }
+        }
+
+        if (hasLine) {
+            lines.push({
+                dir: 1,
+                offset: getY(y) - 1,
+                start: lineStart,
+                end: getX(pixels.width),
+            });
+
+            hasLine = false;
+        }
+    }
+
+    // vertical lines
+    for (let x = 0; x < pixels.width; x++) {
+        let hasLine = false;
+        let lineStart = -1;
+        for (let y = pixels.height - 1; y >= 0; y--) {
+            let pixLine = false;
+            for (let k = 0; k < 4; k++) {
+                if (
+                    Math.abs(getPixel(x, y, k) - getPixel(x + 1, y, k)) >=
+                    thresh
+                ) {
+                    pixLine = true;
+                    break;
+                }
+            }
+
+            if (pixLine) {
+                if (!hasLine) {
+                    hasLine = true;
+                    lineStart = getY(y);
+                }
+            } else {
+                if (hasLine) {
+                    lines.push({
+                        dir: 0,
+                        offset: getX(x) + 1,
+                        start: lineStart - 1,
+                        end: getY(y) - 1,
+                    });
+
+                    if (lines.length >= MAX_LINES) return null;
+
+                    hasLine = false;
+                }
+            }
+        }
+        if (hasLine) {
+            lines.push({
+                dir: 0,
+                offset: getX(x) + 1,
+                start: lineStart - 1,
+                end: getY(pixels.height) - 1,
+            });
+
+            hasLine = false;
+        }
+    }
+
+    return lines;
 }
 
 async function copyToClipboard() {

@@ -97,6 +97,7 @@ a:hover {
 }
 
 #result {
+  box-sizing: border-box;
   width: 100%;
   min-height: 300px;
   resize: vertical;
@@ -130,4 +131,50 @@ a:hover {
 .ad-container {
   max-width: 728px;
   width: 100%;
+}
+
+/* Phones: one column, in the order upload, equations, tutorial, ad */
+@media (max-width: 767px) {
+  .content {
+    padding: 20px;
+  }
+
+  .header {
+    margin-top: 20px;
+  }
+
+  .header h1 {
+    font-size: 2.5rem;
+  }
+
+  .header p {
+    font-size: 1.25rem;
+  }
+
+  .two-column {
+    flex-direction: column;
+    margin-top: 24px;
+  }
+
+  .column {
+    display: contents;
+  }
+
+  #upload-button,
+  .column button {
+    align-self: flex-start;
+  }
+
+  #upload-button {
+    margin-bottom: 32px;
+  }
+
+  #result {
+    min-height: 200px;
+  }
+
+  .tutorial {
+    order: 1;
+    margin-top: 24px;
+  }
 }
